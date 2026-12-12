@@ -4,6 +4,7 @@ on: [pull_request_target]
 
 jobs:
   add_pr_size_label:
+    if: github.repository_owner == 'make-all'
     runs-on: ubuntu-latest
     name: Check PR size
     permissions:

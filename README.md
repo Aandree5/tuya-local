@@ -7,6 +7,18 @@ This is a Home Assistant integration to support devices running Tuya
 firmware without going via the Tuya cloud.  Devices are supported
 over WiFi, limited support for devices connected via hubs is available.
 
+### Fork update checks
+
+This fork checks for upstream commits daily at 09:00 UTC and opens a pull
+request for review when needed, then comments when its upstream commit changes.
+The workflow must be on the default branch,
+and GitHub Actions must be allowed to create pull requests in the repository
+settings. Enable GitHub notifications for the pull request to be notified.
+Scheduled runs can be delayed or disabled after repository inactivity.
+The pull request follows upstream main, so review its latest commit and changes
+before merging. It is never merged automatically. Pull requests created with
+the default GitHub Actions token may require workflow approval before CI runs.
+
 Note that many Tuya devices seem to support only one local connection.
 If you have connection issues when using this integration, ensure that
 other integrations offering local Tuya connections are not configured
