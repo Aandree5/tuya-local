@@ -124,9 +124,19 @@ async def test_refreshes_state_if_no_cached_state_exists(subject, mocker):
 
 
 @pytest.mark.asyncio
-async def test_detection_returns_none_when_device_type_not_detected(subject):
-    subject._cached_state = {"192": False, "updated_at": time()}
+async def test_detection_returns_none_when_device_type_not_detected(
+    subject, caplog, mocker
+):
+    subject._cached_state = {
+        "192": False,
+        "193": "example-sensitive-value",
+        "updated_at": time(),
+    }
+    mocker.patch.object(subject, "async_possible_types", return_value=[])
     assert await subject.async_inferred_type() is None
+    assert '"192": "bool"' in caplog.text
+    assert '"193": "str"' in caplog.text
+    assert "example-sensitive-value" not in caplog.text
 
 
 @pytest.mark.asyncio

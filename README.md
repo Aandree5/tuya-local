@@ -177,7 +177,7 @@ Documentation on building a device configuration file is in [/custom_components/
 
 If your device is not listed, you can find the information required to add a configuration for it in the following locations:
 
-1. When attempting to add the device, if it is not supported, you will either get a message saying the device cannot be recognised at all, or you will be offered a list of devices that are partial matches. You can cancel the process at this point, and look in the Home Assistant log - there should be a message there containing the current data points (dps) returned by the device.
+1. When attempting to add the device, if it is not supported, you will either get a message saying the device cannot be recognised at all, or you will be offered a list of devices that are partial matches. You can cancel the process at this point and look in the Home Assistant log for a message containing the data point (dp) IDs and value types returned by the device. Values are omitted because they may be sensitive.
 2. If you have signed up for [iot.tuya.com](https://iot.tuya.com/), you should have access to the API Explorer under "Cloud". Under "Device Control" there is a function called "Query Things Data Model", which returns the dp id in addition to range information that is needed for integer and enum data types.
 
 If you file an issue to request support for a new device, please include the following information:
@@ -186,6 +186,8 @@ If you file an issue to request support for a new device, please include the fol
 2. Identification of the device, such as model and brand name.
 3. As much information on the datapoints you can gather using the above methods.
 4. If manuals or webpages are available online, links to those help understand how to interpret the technical info above - even if they are not in English automatic translations can help, or information in them may help to identify identical devices sold under other brands in other countries that do have English or more detailed information available.
+
+Debug logs and older logs may contain device values or other sensitive information. Review and redact them before sharing. The redacted LOCAL DPS output contains type names rather than actual values and cannot be used directly with `best_match`.
 
 If you submit a pull request, please understand that the config file naming and details of the configuration may get modified before release - for example if your name was too generic, I may rename it to a more specific name, or conversely if the device appears to be generic and sold under many brands, I may change the brand specific name to something more general.  So it may be necessary to remove and re-add your device once it has been integrated into a release.
 

@@ -21,24 +21,24 @@ from .const import (
 )
 from .device import TuyaLocalDevice
 from .helpers.config import get_device_id
+from .helpers.device_config import TuyaDeviceConfig, get_config
 
 
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
-    return _async_get_diagnostics(hass, entry)
+    return await _async_get_diagnostics(hass, entry)
 
 
 async def async_get_device_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry, device_entry: DeviceEntry
 ) -> dict[str, Any]:
     """Return diagnostics for a device entry."""
-    return _async_get_diagnostics(hass, entry, device_entry)
+    return await _async_get_diagnostics(hass, entry, device_entry)
 
 
-@callback
-def _async_get_diagnostics(
+async def _async_get_diagnostics(
     hass: HomeAssistant,
     entry: ConfigEntry,
     device_entry: DeviceEntry | None = None,
@@ -46,6 +46,9 @@ def _async_get_diagnostics(
     """Return diagnostics for a tuya-local config entry."""
     hass_data = hass.data[DOMAIN][get_device_id(entry.data)]
     hostname = entry.data.get(CONF_HOST, "")
+    device_config = await hass.async_add_executor_job(get_config, entry.data[CONF_TYPE])
+    if device_config is None:
+        raise ValueError(f"Unknown device configuration: {entry.data[CONF_TYPE]}")
 
     data = {
         "name": entry.title,
@@ -63,19 +66,26 @@ def _async_get_diagnostics(
     # The DeviceEntry also has interesting looking data, but this
     # integration does not publish anything to it other than some hardcoded
     # values that don't change between devices. Augment it with runtime info
-    data |= _async_device_as_dict(hass, hass_data["device"], device_entry)
+    data |= _async_device_as_dict(
+        hass, hass_data["device"], device_config, device_entry
+    )
 
     return data
 
 
-def redact_dps(device: TuyaLocalDevice, dps: dict[str, Any]) -> dict[str, Any]:
-    """Redact any sensitive data from a list of dps"""
-    sensitive = []
-    for entity in device._children:
-        for dp in entity._config.dps():
+def redact_dps(config: TuyaDeviceConfig, dps: dict[str, Any]) -> dict[str, Any]:
+    """Redact sensitive and unrecognized datapoints."""
+    known = set()
+    sensitive = set()
+    for entity in config.all_entities():
+        for dp in entity.dps():
+            known.add(dp.id)
             if dp.sensitive:
-                sensitive.append(dp.id)
-    return {k: (REDACTED if k in sensitive else v) for (k, v) in dps.items()}
+                sensitive.add(dp.id)
+    return {
+        k: (v if k == "updated_at" or (k in known and k not in sensitive) else REDACTED)
+        for k, v in dps.items()
+    }
 
 
 def redact_entity(
@@ -132,6 +142,7 @@ def redact_entity(
 def _async_device_as_dict(
     hass: HomeAssistant,
     device: TuyaLocalDevice,
+    device_config: TuyaDeviceConfig,
     device_entry: DeviceEntry | None = None,
 ) -> dict[str, Any]:
     """Represent a Tuya Local device as a dictionary."""
@@ -146,9 +157,9 @@ def _async_device_as_dict(
             else API_PROTOCOL_VERSIONS[device._api_protocol_version_index]
         ),
         "api_working": device._api_protocol_working,
-        "status": device._api.dps_cache,
-        "cached_state": redact_dps(device, device._cached_state),
-        "pending_state": redact_dps(device, device._pending_updates),
+        "status": redact_dps(device_config, device._api.dps_cache),
+        "cached_state": redact_dps(device_config, device._cached_state),
+        "pending_state": redact_dps(device_config, device._pending_updates),
         "connected": device._running,
         "force_dps": device._force_dps,
     }

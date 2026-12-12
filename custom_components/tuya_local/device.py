@@ -29,7 +29,7 @@ from .const import (
 )
 from .helpers.config import get_device_id
 from .helpers.device_config import possible_matches
-from .helpers.log import log_json
+from .helpers.log import log_dps_types, log_json
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -526,9 +526,9 @@ class TuyaLocalDevice(object):
             return best_match.config_type
 
         _LOGGER.warning(
-            "Detection for %s with dps %s failed",
+            "Detection for %s with dps (values redacted, types shown) %s failed",
             self.name,
-            log_json(cached_state),
+            log_dps_types(cached_state),
         )
 
     async def async_refresh(self):
