@@ -1651,6 +1651,36 @@ async def test_flow_select_type_shows_auto_detected_form(hass, mocker):
     assert result["step_id"] in ("select_type", "select_type_auto_detected")
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("matched", [False, True])
+async def test_select_type_logs_datapoint_types_without_values(
+    hass, mocker, caplog, matched
+):
+    """Setup must not log device values even when the device is unknown."""
+    mock_device = mocker.patch.object(config_flow.ConfigFlowHandler, "device")
+    mock_type = mocker.MagicMock()
+    mock_type.config_type = "example"
+    mock_type.name = "Example"
+    mock_type.match_quality.return_value = 85
+    mock_type.product_display_entries.return_value = [(None, None)]
+    mock_device.async_possible_types = mocker.AsyncMock(
+        return_value=[mock_type] if matched else []
+    )
+    mock_device._get_cached_state.return_value = {
+        "1": "example-sensitive-value",
+        "2": True,
+    }
+    mock_device._product_ids = []
+
+    await hass.config_entries.flow.async_init(DOMAIN, context={"source": "select_type"})
+
+    assert (
+        'LOCAL DPS (values redacted, types shown): {"1": "str", "2": "bool"}'
+        in caplog.text
+    )
+    assert "example-sensitive-value" not in caplog.text
+
+
 # ---------------------------------------------------------------------------
 # choose_entities with cloud device name as default
 # ---------------------------------------------------------------------------

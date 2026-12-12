@@ -41,7 +41,7 @@ from .const import (
 from .device import TuyaLocalDevice
 from .helpers.config import get_device_id
 from .helpers.device_config import get_config
-from .helpers.log import log_json
+from .helpers.log import log_dps_types
 
 _LOGGER = logging.getLogger(__name__)
 DEVICE_DETAILS_URL = (
@@ -538,10 +538,11 @@ class ConfigFlowHandler(ConfigFlow, domain=DOMAIN):
             #         e,
             #     )
         _LOGGER.warning(
-            "Device matches %s with quality of %d%%. LOCAL DPS: %s",
+            "Device matches %s with quality of %d%%. "
+            "LOCAL DPS (values redacted, types shown): %s",
             best_matching_type,
             best_match,
-            log_json(dps),
+            log_dps_types(dps),
         )
         _LOGGER.warning(
             "Include the previous log messages with any new device request to https://github.com/make-all/tuya-local/issues/",

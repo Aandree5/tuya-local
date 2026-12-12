@@ -1,0 +1,68 @@
+name: Check upstream for updates
+
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: check-upstream
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'Aandree5/tuya-local'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open or update a pull request when upstream is ahead
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          ahead=$(gh api "repos/$GH_REPO/compare/main...make-all:main" --jq .ahead_by)
+          if [ "$ahead" -eq 0 ]; then
+            echo "No upstream commits to review."
+            exit 0
+          fi
+
+          upstream_sha=$(gh api repos/make-all/tuya-local/commits/main --jq .sha)
+          pr=$(gh api --method GET "repos/$GH_REPO/pulls" \
+            -f state=open -f base=main -f head=make-all:main \
+            --jq '.[0].number // empty')
+          marker="Upstream update: $upstream_sha"
+
+          if [ -z "$pr" ]; then
+            gh api --method POST "repos/$GH_REPO/pulls" \
+              -f head=make-all:main \
+              -f base=main \
+              -f title="Review upstream updates" \
+              -f body="$marker
+
+          @Aandree5, upstream has new commits to review. This pull request tracks upstream main and can change as new commits arrive. Review the latest commit and all changes before merging; merging is never automatic." \
+              --jq .html_url
+            exit 0
+          fi
+
+          last_notification=$(gh api --paginate --slurp \
+            "repos/$GH_REPO/issues/$pr/comments" \
+            --jq '[.[][] | select(.user.login == "github-actions[bot]") |
+              .body | select(startswith("Upstream update: "))] | last // ""')
+          if [ -z "$last_notification" ]; then
+            last_notification=$(gh api "repos/$GH_REPO/pulls/$pr" --jq .body)
+          fi
+          if [ "${last_notification%%$'\n'*}" = "$marker" ]; then
+            echo "This upstream commit has already been reported."
+            exit 0
+          fi
+
+          gh api --method POST "repos/$GH_REPO/issues/$pr/comments" \
+            -f body="$marker
+
+          @Aandree5, upstream has new commits. Review the latest commit and all changes before merging." \
+            --jq .html_url

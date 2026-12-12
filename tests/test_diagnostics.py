@@ -35,6 +35,7 @@ async def test_config_entry_diagnostics(hass):
     )
     m_device = Mock()
     m_device._api_protocol_version_index = 0
+    m_device._api.dps_cache = {}
     m_device._children = []
     m_device._cached_state = {"1": "Test"}
     m_device._pending_updates = {}
@@ -56,6 +57,7 @@ async def test_device_diagnostics(hass):
     )
     m_device = Mock()
     m_device._api_protocol_version_index = 0
+    m_device._api.dps_cache = {}
     m_device._children = []
     m_device._cached_state = {"1": "Test"}
     m_device._pending_updates = {}
@@ -66,7 +68,7 @@ async def test_device_diagnostics(hass):
 
 
 @pytest.mark.asyncio
-async def test_diagnostic_redaction(hass):
+async def test_diagnostic_redaction(hass, mocker):
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
@@ -78,7 +80,6 @@ async def test_diagnostic_redaction(hass):
         },
     )
     m_device = Mock()
-    m_entity = Mock()
     config = TuyaEntityConfig(
         Mock(),
         {
@@ -98,17 +99,26 @@ async def test_diagnostic_redaction(hass):
             ],
         },
     )
-    m_entity._config = config
+    device_config = Mock()
+    device_config.all_entities.return_value = [config]
+    mocker.patch(
+        "custom_components.tuya_local.diagnostics.get_config",
+        return_value=device_config,
+    )
     m_device._api_protocol_version_index = 0
-    m_device._children = [m_entity]
-    m_device._cached_state = {"1": "Test", "2": "secret"}
-    m_device._pending_updates = {}
+    m_device._api.dps_cache = {"1": "Test", "2": "secret", "3": "unknown"}
+    m_device._children = []
+    m_device._cached_state = {"1": "Test", "2": "secret", "3": "unknown"}
+    m_device._pending_updates = {"1": "Test", "2": "secret", "3": "unknown"}
     hass.data[DOMAIN] = {"test_device": {"device": m_device}}
     diag = await async_get_device_diagnostics(hass, entry, m_device)
 
     assert diag["device_id"] is REDACTED
     assert diag["local_key"] is REDACTED
-    assert diag["cached_state"]["2"] is REDACTED
+    for field in ("status", "cached_state", "pending_state"):
+        assert diag[field]["1"] == "Test"
+        assert diag[field]["2"] is REDACTED
+        assert diag[field]["3"] is REDACTED
 
 
 # Deliberately self describing. Realistic looking values get picked up by
